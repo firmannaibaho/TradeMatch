@@ -30,7 +30,26 @@ class ItemDetailPage extends StatefulWidget {
 
 class _ItemDetailPageState extends State<ItemDetailPage> {
   final SupabaseService _supabaseService = SupabaseService();
+  final PageController _pageController = PageController();
+  int _currentImageIndex = 0;
   bool _isLiking = false;
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  void _goToImage(int index) {
+    final total = widget.item.images.length;
+    if (total <= 1) return;
+    final target = index.clamp(0, total - 1);
+    _pageController.animateToPage(
+      target,
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOutCubic,
+    );
+  }
 
   Future<void> _handleLike() async {
     if (_isLiking) return;
@@ -153,16 +172,46 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
                 ),
               ),
             ),
-            actions: [],
+            actions: [
+              if (widget.item.images.length > 1)
+                Padding(
+                  padding: const EdgeInsets.only(right: 12, top: 8, bottom: 8),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withOpacity(0.55),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Center(
+                      child: Text(
+                        '${_currentImageIndex + 1} / ${widget.item.images.length}',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
             flexibleSpace: FlexibleSpaceBar(
               collapseMode: CollapseMode.parallax,
               background: Stack(
                 fit: StackFit.expand,
                 children: [
                   PageView.builder(
+                    controller: _pageController,
+                    physics: const BouncingScrollPhysics(),
                     itemCount: widget.item.images.isNotEmpty
                         ? widget.item.images.length
                         : 1,
+                    onPageChanged: (index) {
+                      setState(() => _currentImageIndex = index);
+                    },
                     itemBuilder: (context, index) {
                       if (widget.item.images.isEmpty) {
                         return const Center(
@@ -184,22 +233,100 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
                       );
                     },
                   ),
-                  // Gradient Overlay for text readability (optional, but good for parallax)
-                  Container(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.black.withOpacity(0.3),
-                          Colors.transparent,
-                          Colors.transparent,
-                          Colors.black.withOpacity(0.5),
-                        ],
-                        stops: const [0.0, 0.2, 0.7, 1.0],
+                  // Gradient Overlay wrapped in IgnorePointer so horizontal swipe passes through to PageView
+                  IgnorePointer(
+                    child: Container(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.black.withOpacity(0.3),
+                            Colors.transparent,
+                            Colors.transparent,
+                            Colors.black.withOpacity(0.55),
+                          ],
+                          stops: const [0.0, 0.2, 0.7, 1.0],
+                        ),
                       ),
                     ),
                   ),
+                  // Left / Right arrows + dot indicator when item has multiple photos
+                  if (widget.item.images.length > 1) ...[
+                    if (_currentImageIndex > 0)
+                      Positioned(
+                        left: 12,
+                        top: 0,
+                        bottom: 0,
+                        child: Center(
+                          child: Material(
+                            color: Colors.black.withOpacity(0.45),
+                            shape: const CircleBorder(),
+                            child: IconButton(
+                              icon: const Icon(
+                                Icons.chevron_left_rounded,
+                                color: Colors.white,
+                                size: 28,
+                              ),
+                              onPressed: () =>
+                                  _goToImage(_currentImageIndex - 1),
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (_currentImageIndex < widget.item.images.length - 1)
+                      Positioned(
+                        right: 12,
+                        top: 0,
+                        bottom: 0,
+                        child: Center(
+                          child: Material(
+                            color: Colors.black.withOpacity(0.45),
+                            shape: const CircleBorder(),
+                            child: IconButton(
+                              icon: const Icon(
+                                Icons.chevron_right_rounded,
+                                color: Colors.white,
+                                size: 28,
+                              ),
+                              onPressed: () =>
+                                  _goToImage(_currentImageIndex + 1),
+                            ),
+                          ),
+                        ),
+                      ),
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 16,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: List.generate(
+                          widget.item.images.length,
+                          (index) {
+                            final isActive = index == _currentImageIndex;
+                            return GestureDetector(
+                              onTap: () => _goToImage(index),
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 200),
+                                margin: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                ),
+                                width: isActive ? 22 : 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  color: isActive
+                                      ? Colors.white
+                                      : Colors.white.withOpacity(0.45),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

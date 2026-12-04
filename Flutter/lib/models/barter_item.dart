@@ -70,9 +70,10 @@ class BarterItem {
       category: json['category'] != null
           ? Category.fromJson(json['category'])
           : null,
-      images: (json['images'] as List<dynamic>? ?? [])
+      images: ((json['images'] as List<dynamic>? ?? [])
           .map((imageJson) => ItemImage.fromJson(imageJson))
-          .toList(),
+          .toList()
+        ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder))),
       wants: (json['wants'] as List<dynamic>? ?? [])
           .map((wantJson) => ItemWant.fromJson(wantJson))
           .toList(),

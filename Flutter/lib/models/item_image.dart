@@ -18,8 +18,8 @@ class ItemImage {
           ? int.parse(json['item_id'].toString())
           : 0,
       imageUrl: json['image_url'] ?? '',
-      sortOrder: json['sort_order'] != null
-          ? int.parse(json['sort_order'].toString())
+      sortOrder: (json['display_order'] ?? json['sort_order']) != null
+          ? int.tryParse((json['display_order'] ?? json['sort_order']).toString()) ?? 0
           : 0,
     );
   }
