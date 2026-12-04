@@ -39,10 +39,29 @@ serve(async (req) => {
             })
         }
 
-        // Parse query params
+        // Parse query params and optional JSON body (supports both GET query params and POST body)
         const url = new URL(req.url)
-        const categoryId = url.searchParams.get('category_id')
-        const limit = parseInt(url.searchParams.get('limit') || '20')
+        let bodyParams: Record<string, unknown> = {}
+        try {
+            if (req.method !== 'GET') {
+                const parsed = await req.json()
+                if (parsed && typeof parsed === 'object') {
+                    bodyParams = parsed as Record<string, unknown>
+                }
+            }
+        } catch {
+            // Ignore empty or non-JSON body
+        }
+
+        const rawCategoryId = bodyParams.category_id ?? url.searchParams.get('category_id')
+        const rawLimit = bodyParams.limit ?? url.searchParams.get('limit') ?? '20'
+        const categoryId = rawCategoryId != null && String(rawCategoryId).trim() !== ''
+            ? String(rawCategoryId)
+            : null
+        const parsedLimit = parseInt(String(rawLimit), 10)
+        const limit = Number.isFinite(parsedLimit) && parsedLimit > 0
+            ? Math.min(parsedLimit, 100)
+            : 20
 
         // Get user's item IDs to use as swiper_item_id reference
         const { data: userItems } = await supabase

@@ -43,6 +43,8 @@ class Item {
     this.wants,
   });
 
+  bool get isAvailable => status == 'available' || status == 'active';
+
   factory Item.fromJson(Map<String, dynamic> json) {
     return Item(
       id: int.parse(json['id'].toString()),
@@ -52,12 +54,12 @@ class Item {
       description: json['description'],
       condition: json['condition'],
       estimatedValue: json['estimated_value'] != null ? double.parse(json['estimated_value'].toString()) : null,
-      currency: json['currency'] ?? 'USD',
+      currency: json['currency'] ?? 'IDR',
       locationCity: json['location_city'] ?? '',
       locationLat: double.parse((json['location_lat'] ?? 0).toString()),
       locationLon: double.parse((json['location_lon'] ?? 0).toString()),
       wantsDescription: json['wants_description'],
-      status: json['status'] ?? 'active',
+      status: json['status'] ?? 'available',
       createdAt: DateTime.parse(json['created_at']),
       updatedAt: DateTime.parse(json['updated_at']),
       category: json['category'] != null

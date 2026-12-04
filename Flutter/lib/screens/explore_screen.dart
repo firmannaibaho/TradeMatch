@@ -14,9 +14,13 @@ import 'package:trade_match/theme.dart';
 import 'package:trade_match/widgets/match_success_dialog.dart';
 import 'package:trade_match/chat/chat_detail.dart';
 import 'package:trade_match/screens/item_detail_page.dart';
+import 'package:trade_match/screens/search_filter_page.dart';
+import 'package:trade_match/profile/profile.dart';
 
 class ExploreScreen extends StatefulWidget {
-  const ExploreScreen({super.key});
+  final VoidCallback? onProfileTap;
+
+  const ExploreScreen({super.key, this.onProfileTap});
 
   @override
   State<ExploreScreen> createState() => _ExploreScreenState();
@@ -42,10 +46,29 @@ class _ExploreScreenState extends State<ExploreScreen>
   // Dynamic user data
   List<Item> _userItems = [];
   int? _currentUserItemId;
-  String _userLocation = 'Loading...';
+  String _userLocation = 'Memuat...';
+  String? _userProfilePicUrl;
   // Removed unused lat/lon fields to fix analyzer warnings
   bool _isLoadingUserData = true;
   bool _hasLocationPermission = false;
+
+  // Active filter state from SearchFilterPage
+  Map<String, dynamic>? _activeFilters;
+
+  bool get _hasActiveFilters {
+    if (_activeFilters == null) return false;
+    final search = (_activeFilters!['search'] as String? ?? '').trim();
+    final category = _activeFilters!['category'] as String? ?? 'All';
+    final minPrice = (_activeFilters!['minPrice'] as num?)?.toDouble() ?? 0;
+    final maxPrice =
+        (_activeFilters!['maxPrice'] as num?)?.toDouble() ?? 10000000;
+    final conditions = (_activeFilters!['conditions'] as List?) ?? const [];
+    return search.isNotEmpty ||
+        category != 'All' ||
+        minPrice > 0 ||
+        maxPrice < 10000000 ||
+        conditions.isNotEmpty;
+  }
 
   @override
   void initState() {
@@ -107,12 +130,98 @@ class _ExploreScreenState extends State<ExploreScreen>
 
   Future<List<BarterItem>> _loadExploreItems() async {
     try {
-      final itemsData = await _supabaseService.getExploreFeed(limit: 20);
-      return itemsData.map((data) => BarterItem.fromJson(data)).toList();
+      final itemsData = await _supabaseService.getExploreFeed(
+        limit: _hasActiveFilters ? 50 : 20,
+      );
+      final items = itemsData.map((data) => BarterItem.fromJson(data)).toList();
+      return _applyActiveFilters(items);
     } catch (e) {
-      // Use logger mechanism or just print for now as per project style (but fix info warning later)
       debugPrint('Error loading explore items: $e');
       rethrow;
+    }
+  }
+
+  List<BarterItem> _applyActiveFilters(List<BarterItem> items) {
+    if (!_hasActiveFilters || _activeFilters == null) return items;
+
+    final search = (_activeFilters!['search'] as String? ?? '')
+        .trim()
+        .toLowerCase();
+    final category = (_activeFilters!['category'] as String? ?? 'All')
+        .toLowerCase();
+    final minPrice = (_activeFilters!['minPrice'] as num?)?.toDouble() ?? 0;
+    final maxPrice =
+        (_activeFilters!['maxPrice'] as num?)?.toDouble() ?? 10000000;
+    final conditions = ((_activeFilters!['conditions'] as List?) ?? const [])
+        .map((c) => c.toString().toLowerCase())
+        .toList();
+
+    return items.where((item) {
+      if (search.isNotEmpty) {
+        final haystack =
+            '${item.title} ${item.description} ${item.wantsDescription} ${item.locationCity}'
+                .toLowerCase();
+        if (!haystack.contains(search)) return false;
+      }
+
+      if (category != 'all') {
+        final itemCat = (item.category?.name ?? '').toLowerCase();
+        if (!itemCat.contains(category)) return false;
+      }
+
+      if (minPrice > 0 || maxPrice < 10000000) {
+        final value = item.estimatedValue;
+        if (value == null || value < minPrice || value > maxPrice) {
+          return false;
+        }
+      }
+
+      if (conditions.isNotEmpty) {
+        final itemCond = item.condition.toLowerCase().replaceAll(' ', '_');
+        if (!conditions.contains(itemCond)) return false;
+      }
+
+      return true;
+    }).toList();
+  }
+
+  Future<void> _openFilterPage() async {
+    final result = await Navigator.push<Map<String, dynamic>>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SearchFilterPage(initialFilters: _activeFilters),
+      ),
+    );
+    if (result != null && mounted) {
+      setState(() {
+        _activeFilters = result;
+        _itemsFuture = _loadExploreItems();
+      });
+    }
+  }
+
+  void _clearFilters() {
+    setState(() {
+      _activeFilters = null;
+      _itemsFuture = _loadExploreItems();
+    });
+  }
+
+  String _formatConditionLabel(String condition) {
+    switch (condition.toLowerCase()) {
+      case 'new':
+        return 'BARU';
+      case 'like_new':
+      case 'like new':
+        return 'SEPERTI BARU';
+      case 'good':
+        return 'BAIK';
+      case 'fair':
+        return 'CUKUP';
+      case 'poor':
+        return 'KURANG BAIK';
+      default:
+        return condition.replaceAll('_', ' ').toUpperCase();
     }
   }
 
@@ -132,7 +241,7 @@ class _ExploreScreenState extends State<ExploreScreen>
         String locationDisplay =
             userData != null && userData['default_location_city'] != null
             ? userData['default_location_city']
-            : 'Unknown';
+            : 'Tidak diketahui';
 
         // Try to get real location
         if (_hasLocationPermission) {
@@ -147,7 +256,7 @@ class _ExploreScreenState extends State<ExploreScreen>
               locationDisplay =
                   place.locality ??
                   place.subAdministrativeArea ??
-                  'Unknown Location';
+                  'Lokasi tidak diketahui';
             }
           } catch (e) {
             debugPrint('Failed to get real location: $e');
@@ -157,10 +266,11 @@ class _ExploreScreenState extends State<ExploreScreen>
 
         setState(() {
           _userLocation = locationDisplay;
+          _userProfilePicUrl = userData?['profile_picture_url'];
           // Unused vars removed
           if (userItems.isNotEmpty) {
             final activeItems = userItems
-                .where((item) => item.status == 'active')
+                .where((item) => item.isAvailable)
                 .toList();
             _userItems = activeItems.isNotEmpty ? activeItems : userItems;
             _currentUserItemId = _userItems.isNotEmpty
@@ -211,7 +321,9 @@ class _ExploreScreenState extends State<ExploreScreen>
 
     if (_currentUserItemId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please add an item to start trading')),
+        const SnackBar(
+          content: Text('Tambahkan barang terlebih dahulu untuk mulai barter'),
+        ),
       );
       return;
     }
@@ -294,6 +406,7 @@ class _ExploreScreenState extends State<ExploreScreen>
             Column(
               children: [
                 _buildHeader(primary),
+                if (_hasActiveFilters) _buildActiveFilterBanner(primary),
                 _buildItemSelector(primary),
                 Expanded(child: _buildSwiper(primary)),
                 _buildActionButtons(primary),
@@ -315,10 +428,23 @@ class _ExploreScreenState extends State<ExploreScreen>
       child: Row(
         children: [
           GestureDetector(
-            onTap: () {}, // Profile tap
-            child: const CircleAvatar(
+            onTap: () {
+              if (widget.onProfileTap != null) {
+                widget.onProfileTap!();
+              } else {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const ProfilePage()),
+                );
+              }
+            },
+            child: CircleAvatar(
               radius: 22,
-              backgroundImage: AssetImage('assets/images/profile.jpg'),
+              backgroundColor: const Color(0xFFF28B00),
+              backgroundImage: _userProfilePicUrl != null &&
+                      _userProfilePicUrl!.isNotEmpty
+                  ? NetworkImage(_userProfilePicUrl!) as ImageProvider
+                  : const AssetImage('assets/images/logo.png'),
             ),
           ),
           const SizedBox(width: AppSpacing.sm),
@@ -326,10 +452,10 @@ class _ExploreScreenState extends State<ExploreScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Discover', style: AppTextStyles.heading2),
+                Text('Jelajah', style: AppTextStyles.heading2),
                 const SizedBox(height: 2),
                 Text(
-                  'Nearby • $_userLocation',
+                  'Sekitar • $_userLocation',
                   style: AppTextStyles.bodySmall.copyWith(
                     color: AppColors.textSecondary,
                   ),
@@ -339,27 +465,95 @@ class _ExploreScreenState extends State<ExploreScreen>
           ),
           IconButton(
             onPressed: () => Navigator.pushNamed(context, '/notifications'),
+            tooltip: 'Notifikasi',
             icon: Icon(
               Icons.notifications_outlined,
               color: AppColors.textSecondary,
             ),
           ),
           const SizedBox(width: AppSpacing.xs),
-          /* ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: primary,
-              shape: RoundedRectangleBorder(
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Material(
+                color: _hasActiveFilters ? primary : primary.withOpacity(0.12),
                 borderRadius: BorderRadius.circular(AppRadius.button),
+                child: InkWell(
+                  onTap: _openFilterPage,
+                  borderRadius: BorderRadius.circular(AppRadius.button),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    child: Icon(
+                      Icons.tune_rounded,
+                      size: 20,
+                      color: _hasActiveFilters ? Colors.white : primary,
+                    ),
+                  ),
+                ),
               ),
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.sm,
-                vertical: 10,
+              if (_hasActiveFilters)
+                Positioned(
+                  top: -3,
+                  right: -3,
+                  child: Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: Colors.redAccent,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 1.5),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActiveFilterBanner(Color primary) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, 4),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: primary.withOpacity(0.1),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: primary.withOpacity(0.25)),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.filter_alt_rounded, size: 16, color: primary),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                'Filter pencarian sedang aktif',
+                style: AppTextStyles.bodySmall.copyWith(
+                  color: primary,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
-            onPressed: () => Navigator.pushNamed(context, '/search'),
-            child: const Icon(Icons.filter_list, color: Colors.white),
-          ), */
-        ],
+            InkWell(
+              onTap: _clearFilters,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                child: Text(
+                  'Reset',
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: primary,
+                    fontWeight: FontWeight.bold,
+                    decoration: TextDecoration.underline,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -406,7 +600,7 @@ class _ExploreScreenState extends State<ExploreScreen>
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'Trading with: ${item.title}',
+                          'Tukar dengan: ${item.title}',
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
@@ -432,14 +626,45 @@ class _ExploreScreenState extends State<ExploreScreen>
           return _buildShimmer();
         } else if (snapshot.hasError) {
           return Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(Icons.error_outline, size: 48, color: Colors.red),
-                const SizedBox(height: 16),
-                Text('Error loading items', style: AppTextStyles.bodyLarge),
-                TextButton(onPressed: _refreshFeed, child: const Text('Retry')),
-              ],
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 32),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.red.withOpacity(0.1),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.wifi_off_rounded,
+                      size: 48,
+                      color: Colors.redAccent,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Gagal memuat daftar barang',
+                    style: AppTextStyles.heading3,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Periksa koneksi internet Anda atau coba muat ulang beberapa saat lagi.',
+                    style: AppTextStyles.bodySmall.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 20),
+                  ElevatedButton.icon(
+                    onPressed: _refreshFeed,
+                    icon: const Icon(Icons.refresh, size: 18),
+                    label: const Text('Coba Lagi'),
+                  ),
+                ],
+              ),
             ),
           );
         } else if (!snapshot.hasData || snapshot.data!.isEmpty) {
@@ -563,33 +788,49 @@ class _ExploreScreenState extends State<ExploreScreen>
             },
           ),
           const SizedBox(height: 24),
-          const Text(
-            'Searching for trades...',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+          Text(
+            _hasActiveFilters
+                ? 'Tidak ada barang yang cocok'
+                : 'Belum ada barang di sekitar',
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 8),
-          const Text(
-            'Try expanding your search distance',
-            style: TextStyle(color: Colors.grey),
+          Text(
+            _hasActiveFilters
+                ? 'Coba ubah atau reset filter pencarian Anda'
+                : 'Coba muat ulang untuk mencari barang barter baru',
+            style: const TextStyle(color: Colors.grey),
+            textAlign: TextAlign.center,
           ),
           const SizedBox(height: 24),
-          ElevatedButton(
-            onPressed: _refreshFeed,
-            child: const Text('Refresh Feed'),
-          ),
+          if (_hasActiveFilters)
+            OutlinedButton.icon(
+              onPressed: _clearFilters,
+              icon: const Icon(Icons.filter_alt_off_rounded, size: 18),
+              label: const Text('Reset Filter'),
+            )
+          else
+            ElevatedButton.icon(
+              onPressed: _refreshFeed,
+              icon: const Icon(Icons.refresh, size: 18),
+              label: const Text('Muat Ulang'),
+            ),
         ],
       ),
     );
   }
 
   Widget _buildCard(BarterItem item) {
+    void openDetail() {
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (context) => ItemDetailPage(item: item)),
+      );
+    }
+
     return GestureDetector(
-      onLongPress: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (context) => ItemDetailPage(item: item)),
-        );
-      },
+      onTap: openDetail,
+      onLongPress: openDetail,
       child: LayoutBuilder(
         builder: (context, constraints) {
           return Container(
@@ -662,7 +903,7 @@ class _ExploreScreenState extends State<ExploreScreen>
                                     maxWidth: 150,
                                   ),
                                   child: Text(
-                                    "WANT: ${item.wantsDescription}",
+                                    "CARI: ${item.wantsDescription}",
                                     style: const TextStyle(
                                       color: Colors.white,
                                       fontWeight: FontWeight.bold,
@@ -676,6 +917,41 @@ class _ExploreScreenState extends State<ExploreScreen>
                             ),
                           ),
                         ),
+
+                      // Condition badge (top left on image)
+                      Positioned(
+                        top: 12,
+                        left: 12,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withOpacity(0.65),
+                            borderRadius: BorderRadius.circular(AppRadius.chip),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.check_circle_outline,
+                                size: 14,
+                                color: Colors.white,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                _formatConditionLabel(item.condition),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -687,30 +963,72 @@ class _ExploreScreenState extends State<ExploreScreen>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      // Title & Price
+                      // Title & Price & Spek Button
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           Expanded(
-                            child: Text(
-                              item.title,
-                              style: AppTextStyles.heading3.copyWith(
-                                // Smaller than heading1
-                                fontSize: 22,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  item.title,
+                                  style: AppTextStyles.heading3.copyWith(
+                                    fontSize: 22,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                if (item.estimatedValue != null)
+                                  Text(
+                                    currencyFormatter.format(item.estimatedValue),
+                                    style: TextStyle(
+                                      color: Theme.of(context).primaryColor,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 16,
+                                    ),
+                                  ),
+                              ],
                             ),
                           ),
-                          if (item.estimatedValue != null)
-                            Text(
-                              currencyFormatter.format(item.estimatedValue),
-                              style: TextStyle(
-                                color: Theme.of(context).primaryColor,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 18,
+                          const SizedBox(width: 8),
+                          // Tombol Cek Spek Lengkap
+                          InkWell(
+                            onTap: openDetail,
+                            borderRadius: BorderRadius.circular(20),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Theme.of(context).primaryColor.withOpacity(0.12),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                  color: Theme.of(context).primaryColor.withOpacity(0.3),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.info_outline_rounded,
+                                    color: Theme.of(context).primaryColor,
+                                    size: 16,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    'Spek',
+                                    style: TextStyle(
+                                      color: Theme.of(context).primaryColor,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 8),
@@ -733,12 +1051,11 @@ class _ExploreScreenState extends State<ExploreScreen>
                           const Spacer(),
                           CircleAvatar(
                             radius: 10,
-                            backgroundImage: item.user.profilePictureUrl != null
-                                ? NetworkImage(item.user.profilePictureUrl!)
-                                : null,
-                            child: item.user.profilePictureUrl == null
-                                ? const Icon(Icons.person, size: 12)
-                                : null,
+                            backgroundColor: const Color(0xFFF28B00),
+                            backgroundImage: item.user.profilePictureUrl != null &&
+                                    item.user.profilePictureUrl!.isNotEmpty
+                                ? NetworkImage(item.user.profilePictureUrl!) as ImageProvider
+                                : const AssetImage('assets/images/logo.png'),
                           ),
                           const SizedBox(width: 6),
                           Text(item.user.name, style: AppTextStyles.labelBold),

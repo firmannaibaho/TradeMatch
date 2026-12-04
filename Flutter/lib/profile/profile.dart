@@ -167,8 +167,24 @@ class _ProfilePageState extends State<ProfilePage> {
                                       Container(color: Colors.grey[800]),
                                 )
                               : Container(
-                                  color: Colors.grey[850],
-                                ), // Dark fallback
+                                  decoration: const BoxDecoration(
+                                    gradient: LinearGradient(
+                                      colors: [Color(0xFFF28B00), Color(0xFFFF6B00)],
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
+                                    ),
+                                  ),
+                                  child: Align(
+                                    alignment: Alignment.center,
+                                    child: Opacity(
+                                      opacity: 0.15,
+                                      child: Image.asset(
+                                        'assets/images/logo.png',
+                                        fit: BoxFit.contain,
+                                      ),
+                                    ),
+                                  ),
+                                ), // Orange branding fallback
                           // 2. Gradient Overlay (Darkens bottom for avatar contrast)
                           Container(
                             decoration: BoxDecoration(
@@ -225,7 +241,7 @@ class _ProfilePageState extends State<ProfilePage> {
                                             )
                                             as ImageProvider
                                       : const AssetImage(
-                                          'assets/images/pp-1.png',
+                                          'assets/images/logo.png',
                                         ),
                                 ),
                               ),

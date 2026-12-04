@@ -52,7 +52,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('You need to create an item first to start trading'),
+            content: Text('Anda perlu menambahkan barang terlebih dahulu untuk mulai barter'),
             backgroundColor: Colors.orange,
           ),
         );
@@ -64,7 +64,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
 
       // Use the first available active item, or just the first item
       final activeItems = userItems
-          .where((item) => item.status == 'active')
+          .where((item) => item.isAvailable)
           .toList();
       final myItem = activeItems.isNotEmpty
           ? activeItems.first
@@ -110,7 +110,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
         // Just a like, no match yet
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Liked ${widget.item.title}!'),
+            content: Text('Menyukai ${widget.item.title}!'),
             backgroundColor: Colors.green,
             duration: const Duration(seconds: 1),
           ),
@@ -120,7 +120,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Failed to like item: $e'),
+          content: Text('Gagal menyukai barang: $e'),
           backgroundColor: Colors.red,
         ),
       );
@@ -326,8 +326,8 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
                                 ),
                                 Text(
                                   widget.item.user.createdAt != null
-                                      ? 'Joined ${DateFormat.yMMMd().format(widget.item.user.createdAt!)}'
-                                      : 'Member',
+                                      ? 'Bergabung ${DateFormat.yMMMd().format(widget.item.user.createdAt!)}'
+                                      : 'Anggota',
                                   style: AppTextStyles.caption.copyWith(
                                     color: AppColors.textSecondary,
                                   ),
@@ -378,7 +378,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
                   // Description
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                    child: Text('Description', style: AppTextStyles.heading3),
+                    child: Text('Deskripsi', style: AppTextStyles.heading3),
                   ),
                   const SizedBox(height: 8),
                   ModernCard(
@@ -396,7 +396,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 8.0),
                     child: Text(
-                      'Looking to Trade For',
+                      'Dicari untuk Barter',
                       style: AppTextStyles.heading3,
                     ),
                   ),
@@ -429,7 +429,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
                                         ),
                                       ),
                                       child: Text(
-                                        want.category?.name ?? 'Unknown',
+                                        want.category?.name ?? 'Lainnya',
                                         style: TextStyle(
                                           color: AppColors.primary,
                                           fontWeight: FontWeight.w600,
@@ -441,7 +441,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
                                   .toList(),
                             )
                           : Text(
-                              'Open to offers',
+                              'Terbuka untuk penawaran',
                               style: AppTextStyles.bodyMedium.copyWith(
                                 color: AppColors.textSecondary,
                               ),
@@ -453,7 +453,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
                   // Location
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                    child: Text('Location', style: AppTextStyles.heading3),
+                    child: Text('Lokasi', style: AppTextStyles.heading3),
                   ),
                   const SizedBox(height: 8),
                   ModernCard(
@@ -496,7 +496,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
           ), // Translucent white for glass effect
           padding: const EdgeInsets.all(8),
           child: ModernButton(
-            text: _isLiking ? 'Matching...' : 'I Want This!',
+            text: _isLiking ? 'Memproses...' : 'Saya Mau Ini!',
             icon: _isLiking ? null : Icons.favorite,
             isLoading: _isLiking,
             style: ModernButtonStyle

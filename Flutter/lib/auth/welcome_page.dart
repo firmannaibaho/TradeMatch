@@ -18,9 +18,33 @@ class WelcomePage extends StatelessWidget {
               Center(
                 child: Column(
                   children: [
-                    Image.asset('assets/images/onboarding.png', height: 140, errorBuilder: (_, __, ___) => const Icon(Icons.swap_horiz, size: 120, color: Colors.grey)),
+                    Container(
+                      width: 160,
+                      height: 160,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(32),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFFF28B00).withOpacity(0.3),
+                            blurRadius: 20,
+                            offset: const Offset(0, 8),
+                          ),
+                        ],
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(32),
+                        child: Image.asset(
+                          'assets/images/logo.png',
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Container(
+                            color: const Color(0xFFF28B00),
+                            child: const Icon(Icons.swap_horiz, size: 80, color: Colors.white),
+                          ),
+                        ),
+                      ),
+                    ),
                     const SizedBox(height: 18),
-                    Text('TradeMatch', style: TextStyle(fontSize: 34, fontWeight: FontWeight.bold, color: primary)),
+                    Text('TradeMatch', style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: primary)),
                     const SizedBox(height: 8),
                     const Text('Swap things you don\'t need for things you want. Safe, local, and social.', textAlign: TextAlign.center),
                   ],

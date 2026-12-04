@@ -212,7 +212,34 @@ class _SplashPageState extends State<SplashPage> {
   @override
   Widget build(BuildContext context) {
     // Removed logging here to prevent rebuild loops
-    return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    return Scaffold(
+      body: Container(
+        decoration: const BoxDecoration(
+          color: Color(0xFFF28B00),
+        ),
+        child: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Image.asset(
+                'assets/images/logo.png',
+                width: 220,
+                height: 220,
+                errorBuilder: (_, __, ___) => const Icon(
+                  Icons.swap_horiz,
+                  size: 100,
+                  color: Colors.white,
+                ),
+              ),
+              const SizedBox(height: 24),
+              const CircularProgressIndicator(
+                valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -227,16 +254,17 @@ class _MainPageState extends State<MainPage> {
   int _selectedIndex = 0;
   final SupabaseService _supabaseService = SupabaseService();
 
-  final List<Widget> _pages = [
-    const ExploreScreen(),
-    const ChatListScreen(),
-    const LibraryScreen(),
-    const ProfilePage(),
-  ];
+  late final List<Widget> _pages;
 
   @override
   void initState() {
     super.initState();
+    _pages = [
+      ExploreScreen(onProfileTap: () => _onItemTapped(3)),
+      const ChatListScreen(),
+      const LibraryScreen(),
+      const ProfilePage(),
+    ];
     _subscribeToGlobalMessages();
   }
 
@@ -257,14 +285,14 @@ class _MainPageState extends State<MainPage> {
 
             // In a real app, you'd check if the user is currently chatting in this room
             // For now, simple notification for all incoming messages
-            final content = newMessage['message_text'] ?? 'New message';
+            final content = newMessage['message_text'] ?? 'Pesan baru';
 
             NotificationService().showNotification(
               id:
                   (newMessage['id'] as int? ??
                       DateTime.now().millisecondsSinceEpoch) %
                   100000,
-              title: 'New Message',
+              title: 'Pesan Baru',
               body: content,
               payload: newMessage['swap_id'].toString(),
             );
@@ -300,7 +328,7 @@ class _MainPageState extends State<MainPage> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: <Widget>[
-            _buildNavItem(Icons.swap_horiz, 'Explore', 0),
+            _buildNavItem(Icons.swap_horiz, 'Jelajah', 0),
             // Chat with notification badge
             StreamBuilder<int>(
               stream: _supabaseService.getUnreadMessagesCount(),
@@ -308,15 +336,15 @@ class _MainPageState extends State<MainPage> {
                 final unreadCount = snapshot.data ?? 0;
                 return _buildNavItem(
                   Icons.chat_bubble_outline,
-                  'Chat',
+                  'Obrolan',
                   1,
                   badgeCount: unreadCount,
                 );
               },
             ),
             const SizedBox(width: 40), // The space for the FAB
-            _buildNavItem(Icons.inventory_2_outlined, 'Library', 2),
-            _buildNavItem(Icons.person_outline, 'Profile', 3),
+            _buildNavItem(Icons.inventory_2_outlined, 'Barangku', 2),
+            _buildNavItem(Icons.person_outline, 'Profil', 3),
           ],
         ),
       ),

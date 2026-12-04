@@ -372,9 +372,16 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
   Widget _buildCirclePlaceholder() {
     return Container(
-      color: Colors.grey[200],
-      child: Center(
-        child: Icon(Icons.person, size: 64, color: Colors.grey[400]),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [Color(0xFFF28B00), Color(0xFFFF6B00)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      child: Image.asset(
+        'assets/images/logo.png',
+        fit: BoxFit.cover,
       ),
     );
   }

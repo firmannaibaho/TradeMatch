@@ -59,7 +59,7 @@ class BarterItem {
       locationLon:
           double.tryParse((json['location_lon'] ?? 0).toString()) ?? 0.0,
       wantsDescription: json['wants_description'] ?? '',
-      status: json['status'] ?? 'active',
+      status: json['status'] ?? 'available',
       createdAt: json['created_at'] != null
           ? DateTime.parse(json['created_at'])
           : DateTime.now(),

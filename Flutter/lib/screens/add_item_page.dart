@@ -226,14 +226,6 @@ class _AddItemPageState extends State<AddItemPage> {
       setState(() => _isLoading = true);
 
       try {
-        // Upload NEW images and get URLs
-        for (var imageFile in _imageFiles) {
-          final imageUrl = await _supabaseService.uploadImage(
-            File(imageFile.path),
-          );
-          _imageUrls.add(imageUrl);
-        }
-
         // Build update data - only include actual columns from items table
         final itemData = {
           'title': _title,
@@ -241,7 +233,7 @@ class _AddItemPageState extends State<AddItemPage> {
           'category_id': _categoryId,
           'condition': _condition,
           'estimated_value': _estimatedValue,
-          'currency': 'USD',
+          'currency': 'IDR',
           'location_city': _locationCity,
           'location_lat': _locationLat,
           'location_lon': _locationLon,
@@ -251,24 +243,34 @@ class _AddItemPageState extends State<AddItemPage> {
         if (_isEditing) {
           await _supabaseService.updateItem(widget.item!.id, itemData);
 
-          // Handle new images separately if any were added
-          for (final imageFile in _imageFiles) {
-            await _supabaseService.uploadItemImage(
+          // Upload each newly picked image once and link it to item_images
+          final startOrder = _imageUrls.length;
+          for (var i = 0; i < _imageFiles.length; i++) {
+            final imageUrl = await _supabaseService.uploadItemImage(
               widget.item!.id,
-              File(imageFile.path),
-              _imageUrls.length,
+              File(_imageFiles[i].path),
+              startOrder + i,
             );
+            _imageUrls.add(imageUrl);
           }
 
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
-                content: Text('Item updated successfully'),
+                content: Text('Barang berhasil diperbarui'),
                 backgroundColor: Colors.green,
               ),
             );
           }
         } else {
+          // Upload NEW images for new item
+          for (var imageFile in _imageFiles) {
+            final imageUrl = await _supabaseService.uploadImage(
+              File(imageFile.path),
+            );
+            _imageUrls.add(imageUrl);
+          }
+
           await _supabaseService.createItem(
             title: _title,
             description: _description,
@@ -284,7 +286,10 @@ class _AddItemPageState extends State<AddItemPage> {
           );
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Item created successfully')),
+              const SnackBar(
+                content: Text('Barang berhasil ditambahkan'),
+                backgroundColor: Colors.green,
+              ),
             );
           }
         }
@@ -297,7 +302,7 @@ class _AddItemPageState extends State<AddItemPage> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                'Failed to ${_isEditing ? 'update' : 'create'} item: $e',
+                'Gagal ${_isEditing ? 'memperbarui' : 'menambahkan'} barang: $e',
               ),
             ),
           );
@@ -313,7 +318,9 @@ class _AddItemPageState extends State<AddItemPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(_isEditing ? 'Edit Item' : 'Add New Item')),
+      appBar: AppBar(
+        title: Text(_isEditing ? 'Edit Barang' : 'Tambah Barang Barter'),
+      ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : SingleChildScrollView(
@@ -326,7 +333,6 @@ class _AddItemPageState extends State<AddItemPage> {
                   child: Form(
                     key: _formKey,
                     child: Column(
-                      // Changed from ListView to Column to avoid layout issues
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         // Image uploader
@@ -336,10 +342,10 @@ class _AddItemPageState extends State<AddItemPage> {
                         TextFormField(
                           initialValue: _title,
                           decoration: const InputDecoration(
-                            labelText: 'Title *',
-                            hintText: '3-100 characters',
+                            labelText: 'Nama / Judul Barang *',
+                            hintText: 'Misal: Keyboard Mechanical Keychron K2',
                             helperText:
-                                'Brief, descriptive title for your item',
+                                'Tulis judul barang yang jelas dan ringkas',
                           ),
                           maxLength: 100,
                           validator: FormValidators.validateTitle,
@@ -350,9 +356,9 @@ class _AddItemPageState extends State<AddItemPage> {
                         TextFormField(
                           initialValue: _description,
                           decoration: const InputDecoration(
-                            labelText: 'Description *',
-                            hintText: '10-2000 characters',
-                            helperText: 'Detailed description of your item',
+                            labelText: 'Deskripsi Barang *',
+                            hintText: 'Jelaskan kondisi fisik, fungsi, kelengkapan, minus...',
+                            helperText: 'Minimal 10 karakter',
                           ),
                           maxLines: 5,
                           maxLength: 2000,
@@ -360,22 +366,24 @@ class _AddItemPageState extends State<AddItemPage> {
                           onSaved: (value) => _description = value!.trim(),
                         ),
                         const SizedBox(height: AppSpacing.md),
-                        // Estimated Value
+                        // Estimated Value in IDR
                         TextFormField(
-                          initialValue: _estimatedValue?.toString(),
+                          initialValue: _estimatedValue != null
+                              ? _estimatedValue!.toInt().toString()
+                              : null,
                           decoration: const InputDecoration(
-                            labelText: 'Estimated Value (USD)',
-                            hintText: 'Optional - e.g., 50',
-                            helperText: 'Approximate value of your item',
-                            prefixText: '\$ ',
+                            labelText: 'Perkiraan Nilai Barang (Rp)',
+                            hintText: 'Opsional - misal: 250000',
+                            helperText: 'Perkiraan harga acuan barang dalam Rupiah',
+                            prefixText: 'Rp ',
                           ),
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
+                          keyboardType: TextInputType.number,
                           validator: FormValidators.validateEstimatedValue,
                           onSaved: (value) {
                             if (value != null && value.trim().isNotEmpty) {
                               _estimatedValue = double.tryParse(value.trim());
+                            } else {
+                              _estimatedValue = null;
                             }
                           },
                         ),
@@ -393,10 +401,10 @@ class _AddItemPageState extends State<AddItemPage> {
                         TextFormField(
                           initialValue: _wantsDescription,
                           decoration: const InputDecoration(
-                            labelText: 'What I Want (Description)',
+                            labelText: 'Barang yang Dicari / Diinginkan',
                             hintText:
-                                'Optional - Describe what you\'re looking for',
-                            helperText: 'Be specific about your preferences',
+                                'Opsional - Misal: Cari monitor 24 inch atau raket badminton',
+                            helperText: 'Jelaskan preferensi barang yang Anda terima',
                           ),
                           maxLines: 3,
                           maxLength: 500,
@@ -406,12 +414,11 @@ class _AddItemPageState extends State<AddItemPage> {
                         // Wanted Categories
                         _buildWantedCategoriesSelector(),
                         const SizedBox(height: AppSpacing.xl),
-                        const SizedBox(height: AppSpacing.lg),
                         // Submit button with gradient
                         SizedBox(
                           width: double.infinity,
                           child: GradientButton(
-                            text: _isEditing ? 'Update Item' : 'Add Item',
+                            text: _isEditing ? 'Simpan Perubahan' : 'Terbitkan Barang',
                             onPressed: _submitForm,
                             icon: _isEditing ? Icons.check : Icons.add,
                           ),
@@ -431,7 +438,21 @@ class _AddItemPageState extends State<AddItemPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('Images', style: AppTextStyles.labelBold),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text('Foto Barang', style: AppTextStyles.labelBold),
+            Text(
+              '$totalImages/5 Foto',
+              style: AppTextStyles.caption.copyWith(color: Colors.grey[600]),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Upload 1 sampai 5 foto barang Anda agar lebih menarik',
+          style: AppTextStyles.caption.copyWith(color: Colors.grey[500]),
+        ),
         const SizedBox(height: AppSpacing.sm),
         GridView.builder(
           shrinkWrap: true,
@@ -441,83 +462,125 @@ class _AddItemPageState extends State<AddItemPage> {
             crossAxisSpacing: 8,
             mainAxisSpacing: 8,
           ),
-          itemCount: totalImages + 1,
+          itemCount: totalImages < 5 ? totalImages + 1 : totalImages,
           itemBuilder: (context, index) {
             if (index == totalImages) {
               return GestureDetector(
                 onTap: _pickImages,
                 child: Container(
                   decoration: BoxDecoration(
-                    color: Colors.grey[200],
+                    color: Colors.grey[100],
                     borderRadius: BorderRadius.circular(AppRadius.sm),
+                    border: Border.all(
+                      color: Theme.of(context).primaryColor.withOpacity(0.4),
+                      width: 1.5,
+                    ),
                   ),
-                  child: const Icon(Icons.add_a_photo),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.add_a_photo_outlined,
+                        color: Theme.of(context).primaryColor,
+                        size: 28,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '+ Foto',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Theme.of(context).primaryColor,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               );
             }
 
             // Display existing remote images first, then new local images
             if (index < _imageUrls.length) {
-              return Stack(
-                fit: StackFit.expand,
-                children: [
-                  CachedNetworkImage(
-                    imageUrl: _imageUrls[index],
-                    fit: BoxFit.cover,
-                    memCacheWidth: 600, // Medium-sized preview
-                    placeholder: (context, url) => Container(
-                      color: Colors.grey[200],
-                      child: const Center(
-                        child: CircularProgressIndicator(strokeWidth: 2),
+              return ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    CachedNetworkImage(
+                      imageUrl: _imageUrls[index],
+                      fit: BoxFit.cover,
+                      memCacheWidth: 600,
+                      placeholder: (context, url) => Container(
+                        color: Colors.grey[200],
+                        child: const Center(
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      ),
+                      errorWidget: (context, url, error) =>
+                          const Center(child: Icon(Icons.broken_image)),
+                    ),
+                    Positioned(
+                      right: 4,
+                      top: 4,
+                      child: GestureDetector(
+                        onTap: () {
+                          setState(() {
+                            _imageUrls.removeAt(index);
+                          });
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: const BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Colors.black54,
+                          ),
+                          child: const Icon(
+                            Icons.close,
+                            size: 14,
+                            color: Colors.white,
+                          ),
+                        ),
                       ),
                     ),
-                    errorWidget: (context, url, error) =>
-                        const Center(child: Icon(Icons.broken_image)),
-                  ),
-                  Positioned(
-                    right: 0,
-                    top: 0,
-                    child: GestureDetector(
-                      onTap: () {
-                        setState(() {
-                          _imageUrls.removeAt(index);
-                        });
-                      },
-                      child: const CircleAvatar(
-                        radius: 12,
-                        backgroundColor: Colors.red,
-                        child: Icon(Icons.close, size: 16, color: Colors.white),
-                      ),
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               );
             } else {
               final localIndex = index - _imageUrls.length;
-              return Stack(
-                fit: StackFit.expand,
-                children: [
-                  Image.file(
-                    File(_imageFiles[localIndex].path),
-                    fit: BoxFit.cover,
-                  ),
-                  Positioned(
-                    right: 0,
-                    top: 0,
-                    child: GestureDetector(
-                      onTap: () {
-                        setState(() {
-                          _imageFiles.removeAt(localIndex);
-                        });
-                      },
-                      child: const CircleAvatar(
-                        radius: 12,
-                        backgroundColor: Colors.red,
-                        child: Icon(Icons.close, size: 16, color: Colors.white),
+              return ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Image.file(
+                      File(_imageFiles[localIndex].path),
+                      fit: BoxFit.cover,
+                    ),
+                    Positioned(
+                      right: 4,
+                      top: 4,
+                      child: GestureDetector(
+                        onTap: () {
+                          setState(() {
+                            _imageFiles.removeAt(localIndex);
+                          });
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: const BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Colors.black54,
+                          ),
+                          child: const Icon(
+                            Icons.close,
+                            size: 14,
+                            color: Colors.white,
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               );
             }
           },
@@ -527,14 +590,21 @@ class _AddItemPageState extends State<AddItemPage> {
   }
 
   Widget _buildConditionSelector() {
+    final conditionLabels = {
+      'new': 'Baru (Brand New)',
+      'like_new': 'Bekas Seperti Baru (Like New)',
+      'good': 'Kondisi Baik (Good)',
+      'fair': 'Cukup / Ada Minus (Fair)',
+    };
+
     return DropdownButtonFormField<String>(
-      decoration: const InputDecoration(labelText: 'Condition'),
+      decoration: const InputDecoration(labelText: 'Kondisi Barang *'),
       value: _condition,
       items: ['new', 'like_new', 'good', 'fair']
           .map(
             (condition) => DropdownMenuItem(
               value: condition,
-              child: Text(condition.replaceAll('_', ' ').toUpperCase()),
+              child: Text(conditionLabels[condition] ?? condition),
             ),
           )
           .toList(),
@@ -544,7 +614,7 @@ class _AddItemPageState extends State<AddItemPage> {
 
   Widget _buildCategorySelector() {
     return DropdownButtonFormField<int>(
-      decoration: const InputDecoration(labelText: 'Category'),
+      decoration: const InputDecoration(labelText: 'Kategori Barang *'),
       value: _categoryId,
       items: _categories
           .map(
@@ -555,23 +625,65 @@ class _AddItemPageState extends State<AddItemPage> {
           )
           .toList(),
       onChanged: (value) => setState(() => _categoryId = value),
-      validator: (value) => value == null ? 'Please select a category' : null,
+      validator: (value) => value == null ? 'Silakan pilih kategori' : null,
     );
   }
 
   Widget _buildLocationPicker() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text('Location', style: AppTextStyles.labelBold),
-        const SizedBox(height: AppSpacing.sm),
-        Text('$_locationCity ($_locationLat, $_locationLon)'),
-        TextButton.icon(
-          onPressed: _getCurrentLocation,
-          icon: const Icon(Icons.location_on),
-          label: const Text('Update Location'),
-        ),
-      ],
+    final hasLoc = _locationCity.isNotEmpty && _locationCity != 'Unknown';
+
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: Colors.grey[50],
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: Colors.grey[300]!),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: Theme.of(context).primaryColor.withOpacity(0.12),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              Icons.location_on,
+              color: Theme.of(context).primaryColor,
+              size: 22,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Lokasi Barang', style: AppTextStyles.labelBold),
+                const SizedBox(height: 2),
+                Text(
+                  hasLoc ? _locationCity : 'Lokasi belum disetel',
+                  style: TextStyle(
+                    color: hasLoc ? Colors.black87 : Colors.grey[600],
+                    fontSize: 14,
+                    fontWeight: hasLoc ? FontWeight.w600 : FontWeight.normal,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          OutlinedButton.icon(
+            onPressed: _getCurrentLocation,
+            icon: const Icon(Icons.my_location, size: 16),
+            label: Text(hasLoc ? 'Ubah' : 'Deteksi'),
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppRadius.button),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -579,7 +691,7 @@ class _AddItemPageState extends State<AddItemPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('What I Want (Categories)', style: AppTextStyles.labelBold),
+        const Text('Kategori Barang yang Dicari', style: AppTextStyles.labelBold),
         const SizedBox(height: AppSpacing.sm),
         Wrap(
           spacing: 8,

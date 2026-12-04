@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:trade_match/theme.dart';
 
 class SearchFilterPage extends StatefulWidget {
-  const SearchFilterPage({super.key});
+  final Map<String, dynamic>? initialFilters;
+
+  const SearchFilterPage({super.key, this.initialFilters});
 
   @override
   State<SearchFilterPage> createState() => _SearchFilterPageState();
@@ -10,23 +13,53 @@ class SearchFilterPage extends StatefulWidget {
 
 class _SearchFilterPageState extends State<SearchFilterPage> {
   final TextEditingController _searchController = TextEditingController();
-  String _selectedCategory = 'All';
+  String _selectedCategory = 'Semua';
   RangeValues _priceRange = const RangeValues(0, 10000000);
   double _maxDistance = 50;
   final List<String> _selectedConditions = [];
 
-  final List<String> _categories = [
-    'All',
-    'Electronics',
-    'Fashion',
-    'Books',
-    'Sports',
-    'Home & Living',
-    'Gaming',
-    'Others',
+  final List<Map<String, String>> _categories = const [
+    {'label': 'Semua', 'value': 'All'},
+    {'label': 'Elektronik', 'value': 'Electronics'},
+    {'label': 'Fashion', 'value': 'Fashion'},
+    {'label': 'Buku', 'value': 'Books'},
+    {'label': 'Olahraga', 'value': 'Sports'},
+    {'label': 'Rumah Tangga', 'value': 'Home & Living'},
+    {'label': 'Gaming', 'value': 'Gaming'},
+    {'label': 'Lainnya', 'value': 'Others'},
   ];
 
-  final List<String> _conditions = ['New', 'Like New', 'Good', 'Fair', 'Poor'];
+  final List<Map<String, String>> _conditions = const [
+    {'label': 'Baru', 'value': 'new'},
+    {'label': 'Seperti Baru', 'value': 'like_new'},
+    {'label': 'Baik', 'value': 'good'},
+    {'label': 'Cukup', 'value': 'fair'},
+    {'label': 'Kurang Baik', 'value': 'poor'},
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.initialFilters;
+    if (initial != null) {
+      _searchController.text = (initial['search'] as String?) ?? '';
+      _selectedCategory = (initial['category'] as String?) ?? 'All';
+      final minPrice = (initial['minPrice'] as num?)?.toDouble() ?? 0;
+      final maxPrice = (initial['maxPrice'] as num?)?.toDouble() ?? 10000000;
+      _priceRange = RangeValues(
+        minPrice.clamp(0, 10000000),
+        maxPrice.clamp(0, 10000000),
+      );
+      _maxDistance = ((initial['maxDistance'] as num?)?.toDouble() ?? 50)
+          .clamp(0, 100);
+      final conds = initial['conditions'];
+      if (conds is List) {
+        _selectedConditions.addAll(conds.map((e) => e.toString()));
+      }
+    } else {
+      _selectedCategory = 'All';
+    }
+  }
 
   @override
   void dispose() {
@@ -38,7 +71,7 @@ class _SearchFilterPageState extends State<SearchFilterPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Search & Filter'),
+        title: const Text('Cari & Filter'),
         backgroundColor: AppColors.surface,
         elevation: 0,
         actions: [
@@ -53,7 +86,7 @@ class _SearchFilterPageState extends State<SearchFilterPage> {
             child: TextField(
               controller: _searchController,
               decoration: InputDecoration(
-                hintText: 'Search items...',
+                hintText: 'Cari nama atau deskripsi barang...',
                 prefixIcon: const Icon(Icons.search),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(AppRadius.button),
@@ -80,21 +113,23 @@ class _SearchFilterPageState extends State<SearchFilterPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Categories
-                  const Text('Category', style: AppTextStyles.heading3),
+                  const Text('Kategori', style: AppTextStyles.heading3),
                   const SizedBox(height: 12),
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(
                       children: _categories.map((category) {
-                        final isSelected = _selectedCategory == category;
+                        final value = category['value']!;
+                        final label = category['label']!;
+                        final isSelected = _selectedCategory == value;
                         return Padding(
                           padding: const EdgeInsets.only(right: 8),
                           child: FilterChip(
                             selected: isSelected,
-                            label: Text(category),
+                            label: Text(label),
                             onSelected: (selected) {
                               setState(() {
-                                _selectedCategory = category;
+                                _selectedCategory = value;
                               });
                             },
                             selectedColor: Theme.of(
@@ -114,9 +149,9 @@ class _SearchFilterPageState extends State<SearchFilterPage> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('Price Range', style: AppTextStyles.heading3),
+                      const Text('Rentang Harga', style: AppTextStyles.heading3),
                       Text(
-                        'IDR ${_priceRange.start.round()} - ${_priceRange.end.round()}',
+                        'Rp ${NumberFormat.decimalPattern('id_ID').format(_priceRange.start.round())} - Rp ${NumberFormat.decimalPattern('id_ID').format(_priceRange.end.round())}',
                         style: TextStyle(
                           color: Theme.of(context).colorScheme.primary,
                           fontWeight: FontWeight.bold,
@@ -147,7 +182,7 @@ class _SearchFilterPageState extends State<SearchFilterPage> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       const Text(
-                        'Maximum Distance',
+                        'Jarak Maksimal',
                         style: AppTextStyles.heading3,
                       ),
                       Text(
@@ -178,24 +213,24 @@ class _SearchFilterPageState extends State<SearchFilterPage> {
                   const SizedBox(height: 24),
 
                   // Condition
-                  const Text('Condition', style: AppTextStyles.heading3),
+                  const Text('Kondisi Barang', style: AppTextStyles.heading3),
                   const SizedBox(height: 12),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
                     children: _conditions.map((condition) {
-                      final isSelected = _selectedConditions.contains(
-                        condition,
-                      );
+                      final value = condition['value']!;
+                      final label = condition['label']!;
+                      final isSelected = _selectedConditions.contains(value);
                       return FilterChip(
                         selected: isSelected,
-                        label: Text(condition),
+                        label: Text(label),
                         onSelected: (selected) {
                           setState(() {
                             if (selected) {
-                              _selectedConditions.add(condition);
+                              _selectedConditions.add(value);
                             } else {
-                              _selectedConditions.remove(condition);
+                              _selectedConditions.remove(value);
                             }
                           });
                         },
@@ -224,23 +259,13 @@ class _SearchFilterPageState extends State<SearchFilterPage> {
                 ),
               ],
             ),
-            child: Column(
-              // Changed to Column to accommodate SizedBox and GradientButton
-              children: [
-                const SizedBox(
-                  height: AppSpacing.xl,
-                ), // Added SizedBox as per instruction
-                // Apply Filters Button
-                SizedBox(
-                  width: double.infinity,
-                  child: GradientButton(
-                    text: 'Apply Filters',
-                    onPressed: () =>
-                        Navigator.pop(context), // Changed onPressed and text
-                    icon: Icons.check,
-                  ),
-                ),
-              ],
+            child: SizedBox(
+              width: double.infinity,
+              child: GradientButton(
+                text: 'Terapkan Filter',
+                onPressed: _applyFilters,
+                icon: Icons.check,
+              ),
             ),
           ),
         ],
@@ -259,7 +284,13 @@ class _SearchFilterPageState extends State<SearchFilterPage> {
   }
 
   void _applyFilters() {
-    // TODO: Apply filters and navigate back with results
-    Navigator.pop(context);
+    Navigator.pop(context, {
+      'search': _searchController.text.trim(),
+      'category': _selectedCategory,
+      'minPrice': _priceRange.start,
+      'maxPrice': _priceRange.end,
+      'maxDistance': _maxDistance,
+      'conditions': List<String>.from(_selectedConditions),
+    });
   }
 }

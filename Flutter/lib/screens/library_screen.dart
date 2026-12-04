@@ -37,7 +37,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text("Item deleted successfully"),
+            content: Text("Barang berhasil dihapus"),
             backgroundColor: Colors.green,
           ),
         );
@@ -47,7 +47,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text("Failed to delete: $e"),
+            content: Text("Gagal menghapus barang: $e"),
             backgroundColor: Colors.red,
           ),
         );
@@ -59,12 +59,14 @@ class _LibraryScreenState extends State<LibraryScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete Item?'),
-        content: Text('Are you sure you want to delete "${item.title}"? This action cannot be undone.'),
+        title: const Text('Hapus Barang?'),
+        content: Text(
+          'Apakah Anda yakin ingin menghapus "${item.title}"? Tindakan ini tidak dapat dibatalkan.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
+            child: const Text('Batal'),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
@@ -72,7 +74,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
               Navigator.pop(context);
               _deleteItem(item.id);
             },
-            child: const Text('Delete', style: TextStyle(color: Colors.white)),
+            child: const Text('Hapus', style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -116,7 +118,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
             const Divider(height: 1),
             ListTile(
               leading: const Icon(Icons.edit, color: Colors.blue),
-              title: const Text('Edit Item'),
+              title: const Text('Edit Barang'),
               onTap: () {
                 Navigator.pop(context);
                 _editItem(item);
@@ -124,7 +126,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
             ),
             ListTile(
               leading: const Icon(Icons.delete, color: Colors.red),
-              title: const Text('Delete Item', style: TextStyle(color: Colors.red)),
+              title: const Text('Hapus Barang', style: TextStyle(color: Colors.red)),
               onTap: () {
                 Navigator.pop(context);
                 _confirmDelete(item);
@@ -132,7 +134,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
             ),
             ListTile(
               leading: const Icon(Icons.close),
-              title: const Text('Cancel'),
+              title: const Text('Batal'),
               onTap: () => Navigator.pop(context),
             ),
             const SizedBox(height: 8),
@@ -144,22 +146,20 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final Color primary = Theme.of(context).colorScheme.primary;
-
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: AppColors.surface,
         elevation: 0,
         title: Text(
-          'My Items',
+          'Barang Saya',
           style: AppTextStyles.heading3.copyWith(color: AppColors.textPrimary),
         ),
         actions: [
           IconButton(
             onPressed: _loadItems,
             icon: Icon(Icons.refresh, color: AppColors.textSecondary),
-            tooltip: 'Refresh',
+            tooltip: 'Muat Ulang',
           ),
           const SizedBox(width: 8),
         ],
@@ -176,11 +176,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 children: [
                   Icon(Icons.error_outline, size: 64, color: Colors.grey[400]),
                   const SizedBox(height: 16),
-                  Text('Error: ${snapshot.error}'),
+                  Text('Gagal memuat barang: ${snapshot.error}'),
                   const SizedBox(height: 16),
                   ElevatedButton(
                     onPressed: _loadItems,
-                    child: const Text('Retry'),
+                    child: const Text('Coba Lagi'),
                   ),
                 ],
               ),
@@ -193,12 +193,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   Icon(Icons.inventory_2_outlined, size: 80, color: Colors.grey[400]),
                   const SizedBox(height: 16),
                   Text(
-                    'No items yet',
+                    'Belum ada barang',
                     style: AppTextStyles.heading3.copyWith(color: Colors.grey[600]),
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Tap + to add your first item',
+                    'Ketuk tombol + untuk menambah barang pertama Anda',
                     style: AppTextStyles.bodyMedium.copyWith(color: Colors.grey[500]),
                   ),
                 ],
@@ -310,11 +310,19 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
-                        color: item.status == 'active' ? Colors.green : Colors.orange,
+                        color: item.isAvailable
+                            ? Colors.green
+                            : (item.status == 'in_trade'
+                                ? Colors.blue
+                                : Colors.orange),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Text(
-                        item.status.toUpperCase() ?? 'ACTIVE',
+                        item.isAvailable
+                            ? 'AKTIF'
+                            : (item.status == 'in_trade'
+                                ? 'PROSES'
+                                : 'SELESAI'),
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 10,
@@ -342,7 +350,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Condition: ${item.condition}',
+                      'Kondisi: ${item.condition.replaceAll('_', ' ').toUpperCase()}',
                       style: AppTextStyles.caption.copyWith(color: Colors.grey[600]),
                     ),
                     const Spacer(),
@@ -352,7 +360,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                         const SizedBox(width: 4),
                         Expanded(
                           child: Text(
-                            item.locationCity ?? 'Unknown',
+                            item.locationCity.isNotEmpty ? item.locationCity : 'Lokasi belum disetel',
                             style: TextStyle(fontSize: 11, color: Colors.grey[500]),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,

@@ -3,8 +3,6 @@
 **Deskripsi Singkat:**  
 TradeMatch adalah aplikasi barter modern yang memungkinkan pengguna untuk saling menukar barang dengan cara yang efisien, aman, dan menyenangkan. Aplikasi ini menggabungkan konsep "match system" layaknya aplikasi dating untuk menemukan pasangan barter yang cocok berdasarkan kebutuhan dan penawaran pengguna.
 
----
----
 
 ## 🚀 Rencana Fitur Aplikasi
 
