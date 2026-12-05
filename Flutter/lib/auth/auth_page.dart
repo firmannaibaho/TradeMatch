@@ -359,10 +359,12 @@ class _AuthPageState extends State<AuthPage>
 
         if (response.user != null) {
           AUTH_USER_ID = response.user!.id;
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(builder: (context) => const MainPage()),
-          );
+          if (mounted) {
+            Navigator.of(context).pushAndRemoveUntil(
+              MaterialPageRoute(builder: (context) => const MainPage()),
+              (route) => false,
+            );
+          }
         }
       } on AuthException catch (e) {
         // Handle Supabase-specific authentication errors
@@ -461,9 +463,9 @@ class _AuthPageState extends State<AuthPage>
           await _supabaseService.updateProfile(phone: _phoneController.text);
 
           if (mounted) {
-            Navigator.pushReplacement(
-              context,
+            Navigator.of(context).pushAndRemoveUntil(
               MaterialPageRoute(builder: (context) => const MainPage()),
+              (route) => false,
             );
           }
         }
@@ -564,9 +566,9 @@ class _AuthPageState extends State<AuthPage>
           }
 
           if (mounted) {
-            Navigator.pushReplacement(
-              context,
+            Navigator.of(context).pushAndRemoveUntil(
               MaterialPageRoute(builder: (context) => const MainPage()),
+              (route) => false,
             );
           }
         }
@@ -780,9 +782,9 @@ class _AuthPageState extends State<AuthPage>
       }
 
       if (mounted) {
-        Navigator.pushReplacement(
-          context,
+        Navigator.of(context).pushAndRemoveUntil(
           MaterialPageRoute(builder: (context) => const MainPage()),
+          (route) => false,
         );
       }
     }

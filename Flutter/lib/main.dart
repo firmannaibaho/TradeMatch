@@ -171,14 +171,14 @@ class _SplashPageState extends State<SplashPage> {
           print('✅ [SPLASH] User authenticated, userId: ${session.user.id}');
           AUTH_USER_ID = session.user.id;
           print('🚀 [SPLASH] Navigating to /main...');
-          Navigator.pushReplacementNamed(context, '/main');
+          Navigator.of(context).pushNamedAndRemoveUntil('/main', (route) => false);
           print('✅ [SPLASH] Navigation to /main initiated');
         } else {
           print('🔓 [SPLASH] No active session found');
           print('🚀 [SPLASH] Navigating to WelcomePage...');
-          Navigator.pushReplacement(
-            context,
+          Navigator.of(context).pushAndRemoveUntil(
             MaterialPageRoute(builder: (_) => const WelcomePage()),
+            (route) => false,
           );
           print('✅ [SPLASH] Navigation to WelcomePage initiated');
         }
@@ -312,7 +312,16 @@ class _MainPageState extends State<MainPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return PopScope(
+      canPop: _selectedIndex == 0,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && _selectedIndex != 0) {
+          setState(() {
+            _selectedIndex = 0;
+          });
+        }
+      },
+      child: Scaffold(
       body: _pages[_selectedIndex],
       floatingActionButton: FloatingActionButton(
         onPressed: () => Navigator.pushNamed(context, '/add_item'),
@@ -347,6 +356,7 @@ class _MainPageState extends State<MainPage> {
             _buildNavItem(Icons.person_outline, 'Profil', 3),
           ],
         ),
+      ),
       ),
     );
   }
