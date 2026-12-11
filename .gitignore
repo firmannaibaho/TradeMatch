@@ -1,5 +1,35 @@
-
-# Microsoft Office temporary lock files
+# Laporan & Dokumen Office (tetap lokal, tidak di-push ke GitHub)
+LAPORAN_CAPSTONE_TRADEMATCH.docx
+LAPORAN_CAPSTONE_TRADEMATCH.md
+LAPORAN*
+*.docx
+*.doc
+*.pptx
+*.xlsx
 ~$*.docx
 ~$*.xlsx
 ~$*.pptx
+
+# Skrip launcher emulator lokal Windows
+run_two_emulators.bat
+run_*.bat
+
+# Output analisis & log sementara
+Flutter/analysis*.txt
+Flutter/analyze_output.txt
+*.log
+*.tmp
+
+# Konfigurasi IDE lokal (Android Studio / IntelliJ / VS Code)
+.idea/
+*.iml
+
+# Cache & metadata lokal Supabase CLI
+supabase/.temp/
+supabase/supabase/.temp/
+
+# Environment & OS files
+.env
+.env.*
+.DS_Store
+Thumbs.db
